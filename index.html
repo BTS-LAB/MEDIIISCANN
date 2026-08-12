@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Medical QR Card</title>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e3a8a);
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            transition: background 0.5s ease;
+            box-sizing: border-box;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+        }
+
+        h2, h3 {
+            text-align: center;
+            margin-top: 0;
+            letter-spacing: 1px;
+        }
+
+        label {
+            display: block;
+            margin: 12px 0 6px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+            box-sizing: border-box;
+            font-size: 16px;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+
+        .password-field {
+            font-size: 18px !important;
+            padding: 14px !important;
+            height: 50px !important;
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            border: 2px solid #3b82f6 !important;
+            letter-spacing: 2px;
+        }
+
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover, 
+        input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #ffffff !important;
+            -webkit-box-shadow: 0 0 0px 1000px #0f172a inset !important;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+        }
+
+        option {
+            background: #111827;
+            color: white;
+        }
+
+        button.btn-main {
+            width: 100%;
+            padding: 14px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: 0.3s;
+        }
+
+        button.btn-main:hover {
+            background: #1d4ed8;
+        }
+
+        body.scanned-mode {
+            background: linear-gradient(135deg, #000000, #7f1d1d);
+        }
+
+        #qr-section, #card-view {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        #qrcode {
+            display: inline-block;
+            margin: 20px 0;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .emergency-badge {
+            background: #dc2626;
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 15px;
+            animation: blink 2s infinite;
+        }
+
+        .amb-link {
+            color: #60a5fa;
+            text-decoration: underline;
+            font-weight: bold;
+        }
+
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        .info-display {
+            text-align: left;
+            background: rgba(0,0,0,0.4);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .hospital-list {
+            max-height: 220px;
+            overflow-y: auto;
+            text-align: left;
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .gmap-btn {
+            display: block;
+            width: 100%;
+            background: #10b981;
+            color: white;
+            text-decoration: none;
+            text-align: center;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            box-sizing: border-box;
+            transition: background 0.3s;
+        }
+
+        .gmap-btn:hover {
+            background: #059669;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: #1e293b;
+            padding: 25px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 420px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .modal-actions button {
+            flex: 1;
+            margin-top: 0;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- FORM VIEW -->
+    <div id="form-view">
+        <h2 id="form-title">Medical Info Creator</h2>
+        <p style="text-align: center; font-size: 13px; color: #93c5fd;">Fill in details to generate your Emergency QR Code</p>
+        
+        <label>Full Name:</label>
+        <input type="text" id="name" placeholder="e.g. Rahul Sharma">
+
+        <label>Age:</label>
+        <input type="number" id="age" placeholder="e.g. 25">
+
+        <label>Blood Group:</label>
+        <select id="blood-group">
+            <option value="Unknown">Select Blood Group</option>
+            <option value="A+">A+</option>
+            <option value="A-">A-</option>
+            <option value="B+">B+</option>
+            <option value="B-">B-</option>
+            <option value="O+">O+</option>
+            <option value="O-">O-</option>
+            <option value="AB+">AB+</option>
+            <option value="AB-">AB-</option>
+        </select>
+
+        <label>Emergency Contact Number:</label>
+        <input type="tel" id="phone" placeholder="e.g. +91 98765 43210">
+
+        <label>Allergies / Conditions:</label>
+        <input type="text" id="allergy" placeholder="e.g. Peanut Allergy, Diabetes, Asthma">
+
+        <label>Condition / Symptom Info:</label>
+        <textarea id="symptom-info" rows="3" placeholder="Type custom symptoms, medications, or critical notes here..."></textarea>
+
+        <label style="font-size: 16px; color: #60a5fa;">Set Security Password (to edit later):</label>
+        <input type="password" id="password" class="password-field" placeholder="Enter Password">
+
+        <button class="btn-main" onclick="generateQRCode()">MAKE QR CODE</button>
+        
+        <div id="qr-section">
+            <h3>Your QR Code is Ready!</h3>
+            <div id="qrcode"></div>
+            <p style="font-size: 12px; color: #a1a1aa;">Screenshot or print this QR code. When scanned, it opens this card.</p>
+            <button class="btn-main" onclick="simulateScan()" style="background: #4b5563;">Simulate Scan (Test Card)</button>
+        </div>
+    </div>
+
+    <!-- CARD / SCANNED VIEW -->
+    <div id="card-view">
+        <div class="emergency-badge">EMERGENCY MEDICAL CARD</div>
+        
+        <label for="lang-select">Choose Language / भाषा चुनें:</label>
+        <select id="lang-select" onchange="changeLanguage()">
+            <option value="en">English</option>
+            <option value="mr">Marathi (मराठी)</option>
+            <option value="hi">Hindi (हिंदी)</option>
+            <option value="gu">Gujarati (ગુજરાતી)</option>
+            <option value="ta">Tamil (தமிழ்)</option>
+            <option value="bn">Bengali (বাংলা)</option>
+            <option value="pa">Punjabi (ਪੰਜਾਬੀ)</option>
+            <option value="as">Assamese (অসমীয়া)</option>
+            <option value="ml">Malayalam (മലയാളം)</option>
+            <option value="ur">Urdu (اردو)</option>
+        </select>
+
+        <div class="info-display">
+            <p><strong><span class="lbl-name">Name</span>:</strong> <span id="view-name"></span></p>
+            <p><strong><span class="lbl-age">Age</span>:</strong> <span id="view-age"></span></p>
+            <p><strong><span class="lbl-blood">Blood Group</span>:</strong> <span id="view-blood"></span></p>
+            <p><strong><span class="lbl-phone">Emergency Contact</span>:</strong> <span id="view-phone"></span></p>
+            <p><strong><span class="lbl-allergy">Medical Condition</span>:</strong> <span id="view-allergy"></span></p>
+            <p><strong><span class="lbl-info">Important Information</span>:</strong> <span id="view-info"></span></p>
+        </div>
+
+        <div class="emergency-badge" id="amb-display" style="background: #000; border: 2px solid #dc2626; animation: none;">
+            🚑 <span class="lbl-amb">AMBULANCE</span>: 
+            <a href="tel:102" class="amb-link"><span class="amb-num">102</span></a> / 
+            <a href="tel:108" class="amb-link"><span class="amb-num">108</span></a>
+        </div>
+
+        <label class="lbl-search">Search Nearest City/Suburb Hospital:</label>
+        <input type="text" id="search-city" placeholder="Type ANY suburb or city in India..." oninput="searchHospitals()">
+        <div class="hospital-list" id="hospital-results">
+            Type a location to find nearby hospitals...
+        </div>
+
+        <button class="btn-main" onclick="openPasswordModal()" style="margin-top:20px; background:#007bff;">EDIT QR</button>
+        <button class="btn-main" onclick="createNewCard()" style="margin-top:10px; background:#4b5563;">Create New Card</button>
+    </div>
+</div>
+
+<!-- PASSWORD MODAL -->
+<div id="passwordModal" class="modal-overlay hidden">
+    <div class="modal">
+        <h3 style="margin-top: 0;">Password Required</h3>
+        <p style="font-size: 14px; color: #94a3b8;">Enter security password to edit this QR Code:</p>
+        
+        <input type="password" id="editPasswordInput" class="password-field" placeholder="Enter Password">
+
+        <div class="modal-actions">
+            <button type="button" onclick="closePasswordModal()" style="background: #dc2626;">Cancel</button>
+            <button type="button" onclick="verifyAndEdit()" style="background: #2563eb;">Confirm Edit</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /* =========================================================
+       MEDISCAN — ORIGINAL DESIGN + SAME QR AFTER EDITING
+       Firebase Authentication + Realtime Database
+       ========================================================= */
+
+    const firebaseConfig = {
+        apiKey: "PASTE_API_KEY",
+        authDomain: "PASTE_PROJECT.firebaseapp.com",
+        databaseURL: "https://PASTE_PROJECT-default-rtdb.firebaseio.com",
+        projectId: "PASTE_PROJECT_ID",
+        storageBucket: "PASTE_PROJECT.firebasestorage.app",
+        messagingSenderId: "PASTE_SENDER_ID",
+        appId: "PASTE_APP_ID"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    let originalData = {
+        name:"", allergy:"", info:"", age:"", phone:"", blood:"",
+        cardId:"", ownerUid:""
+    };
+
+    let qrInstance = null;
+
+    const hospitalDatabase = [
+        {city:"mumbai",suburb:"juhu",name:"Arogya Nidhi Hospital, Juhu"},
+        {city:"mumbai",suburb:"juhu",name:"Cooper Hospital, Vile Parle / Juhu"},
+        {city:"mumbai",suburb:"lokhandwala",name:"Kokilaben Dhirubhai Ambani Hospital, Andheri West"},
+        {city:"mumbai",suburb:"andheri",name:"SevenHills Hospital, Andheri East"},
+        {city:"mumbai",suburb:"andheri",name:"Criticare Asia Multispecialty Hospital, Andheri"},
+        {city:"mumbai",suburb:"dn nagar",name:"Kokilaben Hospital Extension Clinic, DN Nagar"},
+        {city:"mumbai",suburb:"marol",name:"SevenHills Medical Center, Marol"},
+        {city:"mumbai",suburb:"bandra",name:"Lilavati Hospital & Research Centre, Bandra West"},
+        {city:"pune",suburb:"shivajinagar",name:"Sancheti Hospital, Shivajinagar"},
+        {city:"delhi",suburb:"connaught place",name:"Ram Manohar Lohia (RML) Hospital, Central Delhi"},
+        {city:"delhi",suburb:"saket",name:"Max Super Speciality Hospital, Saket"},
+        {city:"bengaluru",suburb:"indiranagar",name:"Manipal Hospital, Hal Road"},
+        {city:"bengaluru",suburb:"whitefield",name:"Vaidehi Institute of Medical Sciences"},
+        {city:"ahmedabad",suburb:"asarwa",name:"Civil Hospital, Asarwa"},
+        {city:"surat",suburb:"adajan",name:"SMIMER Hospital & Medical College"},
+        {city:"raigad",suburb:"alibag",name:"Raigad District Civil Hospital, Alibag"},
+        {city:"amritsar",suburb:"ranjit avenue",name:"Amandeep Hospital, Ranjit Avenue"},
+        {city:"dharamshala",suburb:"kotwali bazar",name:"Zonal Hospital, Dharamshala"},
+        {city:"jalandhar",suburb:"model town",name:"SGL Charitable Hospital, Jalandhar Suburbs"},
+        {city:"jaipur",suburb:"malviya nagar",name:"Apex Super Speciality Hospital, Malviya Nagar"},
+        {city:"varanasi",suburb:"lanka",name:"Sir Sunderlal Hospital (BHU), Lanka"},
+        {city:"patna",suburb:"kankarbagh",name:"Patna Medical College Hospital (PMCH) Suburb Branch"},
+        {city:"nagpur",suburb:"sitabuldi",name:"Care Hospitals, Sitabuldi"},
+        {city:"goa",suburb:"panaji",name:"Goa Medical College & Hospital (GMC), Bambolim"}
+    ];
+
+    const translations = {
+        en:{name:"Name",age:"Age",blood:"Blood Group",phone:"Emergency Contact",allergy:"Medical Condition",info:"Important Information",amb:"AMBULANCE",search:"Search Nearest City/Suburb Hospital:"},
+        mr:{name:"नाव",age:"वय",blood:"रक्त गट",phone:"आणीबाणीचा संपर्क",allergy:"वैद्यकीय स्थिती",info:"महत्वाची माहिती",amb:"रुग्णवाहिका",search:"जवळचे शहर/उपनगर रुग्णालय शोधा:"},
+        hi:{name:"नाम",age:"उम्र",blood:"रक्त समूह",phone:"आपातकालीन संपर्क",allergy:"चिकित्सा स्थिति",info:"महत्वपूर्ण जानकारी",amb:"एम्बुलेंस",search:"निकटतम शहर/उपनगर अस्पताल खोजें:"},
+        gu:{name:"નામ",age:"ઉંમર",blood:"બ્લડ ગ્રુપ",phone:"ઇમરજન્સી સંપર્ક",allergy:"તબીબી સ્થિતિ",info:"મહત્વપૂર્ણ માહિતી",amb:"એમ્બ્યુલન્સ",search:"નજીકની સિટી/ઉપનગર હોસ્પિટલ શોધો:"},
+        ta:{name:"பெயர்",age:"வயது",blood:"இரத்த வகை",phone:"அவசர தொடர்பு",allergy:"மருத்துவ நிலை",info:"முக்கியமான தகவல்",amb:"ஆம்புலன்ஸ்",search:"அருகிலுள்ள நகரம்/புறநகர் மருத்துவமனையைத் தேடுங்கள்:"},
+        bn:{name:"নাম",age:"বয়স",blood:"রক্তের গ্রুপ",phone:"জরুরী যোগাযোগ",allergy:"চিকিৎসা অবস্থা",info:"গুরুত্বপূর্ণ তথ্য",amb:"অ্যাম্বুলেন্স",search:"নিকটবর্তী শহর/শহরতলি হাসপাতাল খুঁজুন:"},
+        pa:{name:"ਨਾਮ",age:"ਉਮਰ",blood:"ਬਲੱਡ ਗਰੁੱਪ",phone:"ਐਮਰਜੈਂਸੀ ਸੰਪਰਕ",allergy:"ਮੈਡੀਕਲ ਸਥਿਤੀ",info:"ਮਹੱਤਵਪੂਰਨ ਜਾਣਕਾਰੀ",amb:"ਐਂਬੂਲੈਂਸ",search:"ਨਜ਼ਦੀਕੀ ਸ਼ਹਿਰ/ਉਪਨਗਰ ਹਸਪਤਾਲ ਦੀ ਖੋਜ ਕਰੋ:"},
+        as:{name:"নাম",age:"বয়স",blood:"ৰক্ত গোট",phone:"জৰুৰীকালীন যোগাযোগ",allergy:"চিকিৎসাৰ অৱস্থা",info:"গুৰুত্বপূৰ্ণ তথ্য",amb:"এম্বুলেন্স",search:"নিকটৱৰ্তী চহৰ/শহৰতলি চিকিৎসালয় সন্ধান কৰক:"},
+        ml:{name:"പേര്",age:"വയസ്സ്",blood:"രക്തഗ്രൂപ്പ്",phone:"അടിയന്തിര ബന്ധം",allergy:"രോഗാവസ്ഥ",info:"പ്രധാന വിവരങ്ങൾ",amb:"ആംബുലൻസ്",search:"അടുത്തുള്ള നഗരം/ഉപനഗര ആശുപത്രി തിരയുക:"},
+        ur:{name:"نام",age:"عمر",blood:"بلڈ گروپ",phone:"ایمرجنسی رابطہ",allergy:"طبی حالت",info:"اہم معلومات",amb:"ایمبولینس",search:"قریبی شہر یا مضافاتی ہسپتال تلاش کریں:"}
+    };
+
+    function getCardUrl(cardId){
+        return window.location.origin + window.location.pathname +
+            "?card=" + encodeURIComponent(cardId);
+    }
+
+    async function generateQRCode(){
+        const data = {
+            name:document.getElementById("name").value.trim(),
+            age:document.getElementById("age").value.trim(),
+            blood:document.getElementById("blood-group").value,
+            phone:document.getElementById("phone").value.trim(),
+            allergy:document.getElementById("allergy").value.trim(),
+            info:document.getElementById("symptom-info").value.trim()
+        };
+
+        const password = document.getElementById("password").value;
+
+        if(!data.name || !data.phone || !password){
+            alert("Please enter Name, Emergency Contact Number, and a security password.");
+            return;
+        }
+
+        if(password.length < 8){
+            alert("For safety, please use a password with at least 8 characters.");
+            return;
+        }
+
+        try{
+            let user = auth.currentUser;
+
+            if(!user){
+                const email = prompt("Enter the owner's email address for secure editing:");
+                if(!email) return;
+
+                const credential =
+                    await auth.createUserWithEmailAndPassword(email,password);
+
+                user = credential.user;
+            }
+
+            const cardRef = db.ref("cards").push();
+            const cardId = cardRef.key;
+
+            const cardData = {
+                ownerUid:user.uid,
+                name:data.name,
+                age:data.age,
+                blood:data.blood,
+                phone:data.phone,
+                allergy:data.allergy,
+                info:data.info,
+                updatedAt:firebase.database.ServerValue.TIMESTAMP
+            };
+
+            await cardRef.set(cardData);
+
+            originalData = {...cardData,cardId};
+
+            const qrContainer = document.getElementById("qrcode");
+            qrContainer.innerHTML = "";
+
+            qrInstance = new QRCode(qrContainer,{
+                text:getCardUrl(cardId),
+                width:200,
+                height:200
+            });
+
+            document.getElementById("qr-section").style.display="block";
+
+        }catch(error){
+            console.error(error);
+            alert("Could not create the card. Check your Firebase configuration.");
+        }
+    }
+
+    async function loadCard(cardId){
+        try{
+            const snapshot =
+                await db.ref("cards/" + cardId).once("value");
+
+            if(!snapshot.exists()){
+                alert("This MEDISCAN card could not be found.");
+                return;
+            }
+
+            originalData = {...snapshot.val(),cardId};
+            showCard();
+
+        }catch(error){
+            console.error(error);
+            alert("Unable to load this card right now.");
+        }
+    }
+
+    function showCard(){
+        document.getElementById("form-view").style.display="none";
+        document.getElementById("card-view").style.display="block";
+        document.body.classList.add("scanned-mode");
+
+        document.getElementById("view-name").innerText=originalData.name||"N/A";
+        document.getElementById("view-age").innerText=originalData.age||"N/A";
+        document.getElementById("view-blood").innerText=originalData.blood||"N/A";
+        document.getElementById("view-phone").innerText=originalData.phone||"N/A";
+        document.getElementById("view-allergy").innerText=originalData.allergy||"None";
+        document.getElementById("view-info").innerText=originalData.info||"None";
+    }
+
+    function simulateScan(){
+        showCard();
+    }
+
+    function changeLanguage(){
+        const lang=document.getElementById("lang-select").value;
+        const t=translations[lang]||translations.en;
+
+        document.querySelector(".lbl-name").innerText=t.name;
+        document.querySelector(".lbl-age").innerText=t.age;
+        document.querySelector(".lbl-blood").innerText=t.blood;
+        document.querySelector(".lbl-phone").innerText=t.phone;
+        document.querySelector(".lbl-allergy").innerText=t.allergy;
+        document.querySelector(".lbl-info").innerText=t.info;
+        document.querySelector(".lbl-amb").innerText=t.amb;
+        document.querySelector(".lbl-search").innerText=t.search;
+    }
+
+    function searchHospitals(){
+        const query=document.getElementById("search-city").value.toLowerCase().trim();
+        const resultsDiv=document.getElementById("hospital-results");
+
+        if(!query){
+            resultsDiv.innerHTML="Type a location to find nearby hospitals...";
+            return;
+        }
+
+        const encodedQuery=encodeURIComponent(`hospitals in ${query}`);
+        const gmapsUrl=`https://www.google.com/maps/search/${encodedQuery}`;
+
+        const gmapsBtnHtml=
+            `<a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="gmap-btn">📍 Open "${query}" Hospitals in Google Maps</a>`;
+
+        const matches=hospitalDatabase.filter(h =>
+            h.city.includes(query) ||
+            h.suburb.includes(query) ||
+            h.name.toLowerCase().includes(query)
+        );
+
+        let listHtml=matches.map(h=>`<p>🏥 ${h.name}</p>`).join("");
+
+        if(matches.length===0){
+            listHtml="<p><em>No predefined list matches. Use the Google Maps link above!</em></p>";
+        }
+
+        resultsDiv.innerHTML=gmapsBtnHtml+listHtml;
+    }
+
+    function openPasswordModal(){
+        document.getElementById("editPasswordInput").value="";
+        document.getElementById("passwordModal").classList.remove("hidden");
+    }
+
+    function closePasswordModal(){
+        document.getElementById("passwordModal").classList.add("hidden");
+    }
+
+    async function verifyAndEdit(){
+        const enteredPw=document.getElementById("editPasswordInput").value;
+
+        if(!enteredPw){
+            alert("Enter your password.");
+            return;
+        }
+
+        try{
+            const email=prompt("Enter the owner's email address:");
+            if(!email) return;
+
+            const credential=
+                await auth.signInWithEmailAndPassword(email,enteredPw);
+
+            if(credential.user.uid!==originalData.ownerUid){
+                await auth.signOut();
+                alert("Access denied.");
+                return;
+            }
+
+            closePasswordModal();
+
+            document.getElementById("card-view").style.display="none";
+            document.getElementById("form-view").style.display="block";
+            document.body.classList.remove("scanned-mode");
+
+            document.getElementById("name").value=originalData.name||"";
+            document.getElementById("age").value=originalData.age||"";
+            document.getElementById("blood-group").value=originalData.blood||"Unknown";
+            document.getElementById("phone").value=originalData.phone||"";
+            document.getElementById("allergy").value=originalData.allergy||"";
+            document.getElementById("symptom-info").value=originalData.info||"";
+
+            const button=document.querySelector('#form-view button[onclick="generateQRCode()"]');
+            button.innerText="SAVE CHANGES";
+            button.onclick=saveEditedCard;
+
+        }catch(error){
+            alert("Incorrect email/password or access denied.");
+        }
+    }
+
+    async function saveEditedCard(){
+        const user=auth.currentUser;
+
+        if(!user || user.uid!==originalData.ownerUid){
+            alert("You are not authorized to edit this card.");
+            return;
+        }
+
+        const updatedData={
+            ownerUid:originalData.ownerUid,
+            name:document.getElementById("name").value.trim(),
+            age:document.getElementById("age").value.trim(),
+            blood:document.getElementById("blood-group").value,
+            phone:document.getElementById("phone").value.trim(),
+            allergy:document.getElementById("allergy").value.trim(),
+            info:document.getElementById("symptom-info").value.trim(),
+            updatedAt:firebase.database.ServerValue.TIMESTAMP
+        };
+
+        if(!updatedData.name || !updatedData.phone){
+            alert("Name and Emergency Contact Number are required.");
+            return;
+        }
+
+        try{
+            await db.ref("cards/"+originalData.cardId).set(updatedData);
+
+            originalData={...updatedData,cardId:originalData.cardId};
+
+            alert("Updated! The SAME printed QR code now shows the new information.");
+
+            const button=document.querySelector('#form-view button[onclick="saveEditedCard()"]');
+            if(button){
+                button.innerText="MAKE QR CODE";
+                button.onclick=generateQRCode;
+            }
+
+            showCard();
+
+        }catch(error){
+            console.error(error);
+            alert("Could not save the changes.");
+        }
+    }
+
+    function createNewCard(){
+        location.href=location.pathname;
+    }
+
+    window.addEventListener("DOMContentLoaded",()=>{
+        const params=new URLSearchParams(window.location.search);
+        const cardId=params.get("card");
+
+        if(cardId) loadCard(cardId);
+    });
+</script>
+
+</body>
+</html>
